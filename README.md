@@ -3,7 +3,7 @@
   <img src="./day.gif" width="100%" alt="wangdetong-ctrl">
 </picture>
 
-I study **unsupervised multimodal change detection** and build **tools for interpreting remote sensing imagery**.
+My research focuses on **unsupervised multimodal change detection** and and I am particularly interested in **tools for interpreting remote sensing imagery** and **on-device model deployment**.
 
 Two sensors capture the same stretch of coastline at different times. How can a model ignore the shift in water color and still spot the new pier?
 
@@ -12,9 +12,10 @@ Two sensors capture the same stretch of coastline at different times. How can a 
 <sub>Pixel art illustration · T1 and T2 show the coast at two points in time. The orange area marks the new pier.</sub>
 
 ### [Remote Sensing Image Interpretation Platform](https://github.com/wangdetong-ctrl/Rs_interpretation_platform_v1)
-### [Object detection utilizes TensorRT for c++ side deployment](https://github.com/wangdetong-ctrl/event_detector_trt_package)
 
 `C++17` `Qt` `PyTorch` `LibTorch` `CMake`
+### [Object detection utilizes TensorRT for c++ side deployment](https://github.com/wangdetong-ctrl/event_detector_trt_package)
+`C++` `Python` `Pybind11` `TensorRT` `CMake` `Linux`
 
 ### Research
 
