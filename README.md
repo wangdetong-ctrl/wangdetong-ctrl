@@ -12,6 +12,7 @@ Two sensors capture the same stretch of coastline at different times. How can a 
 <sub>Pixel art illustration · T1 and T2 show the coast at two points in time. The orange area marks the new pier.</sub>
 
 ### [Remote Sensing Image Interpretation Platform](https://github.com/wangdetong-ctrl/Rs_interpretation_platform_v1)
+### [Object detection utilizes TensorRT for c++ side deployment](https://github.com/wangdetong-ctrl/event_detector_trt_package)
 
 `C++17` `Qt` `PyTorch` `LibTorch` `CMake`
 
