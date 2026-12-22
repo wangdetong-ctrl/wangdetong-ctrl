@@ -1,0 +1,116 @@
+name: Contribution snake
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 1 * * *'
+  push:
+    paths:
+      - '.github/workflows/snake.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-snake
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'wangdetong-ctrl/wangdetong-ctrl' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Render the contribution calendar and update snake.svg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const { GITHUB_REPOSITORY: repo, GH_TOKEN: token } = process.env;
+          const login = repo.split('/')[0];
+          const url = '/repos/' + repo + '/contents/snake.svg';
+          async function api(path, method='GET', body) {
+            const res = await fetch('https://api.github.com' + path, {
+              method, redirect:'error',
+              headers: { Authorization:'Bearer ' + token, Accept:'application/vnd.github+json',
+                         'Content-Type':'application/json' },
+              body: body ? JSON.stringify(body) : undefined
+            });
+            if (res.status === 404 && method === 'GET') return null;
+            if (!res.ok) throw Error(method + ' ' + path + ' returned ' + res.status);
+            return res.json();
+          }
+          
+          function snake(weeks) {
+            const n = weeks.length, grid = [], route = [];
+            if (n < 52 || n > 54) throw Error('Unexpected calendar size');
+            for (const {contributionDays} of weeks) {
+              const column = Array(7).fill(0);
+              for (const {weekday,contributionCount: c} of contributionDays) {
+                if (!Number.isInteger(c) || c < 0 || !Number.isInteger(weekday) ||
+                    weekday < 0 || weekday > 6) throw Error('Invalid day');
+                column[weekday] = c;
+              }
+              grid.push(column);
+            }
+            // Walk in week order. Sweep between all occupied rows of each column.
+            let row = 3;
+            for (let x = -2; x < n + 12; x++) {
+              route.push([x,row]);
+              if (x < 0 || x >= n) continue;
+              const rows = grid[x].flatMap((c,i) => c ? [i] : []);
+              if (!rows.length) rows.push(Math.round(3 + 2.2 * Math.sin(x * Math.PI / 6)));
+              if (Math.abs(rows[0]-row) > Math.abs(rows.at(-1)-row)) rows.reverse();
+              for (const target of rows) {
+                while (row !== target) {
+                  row += Math.sign(target-row);
+                  route.push([x,row]);
+                }
+              }
+            }
+            const steps = route.length, tick = Math.min(115, Math.round(23000/steps));
+            const duration = steps*tick, offset = 12;
+            const pct = i => (100*i/steps).toFixed(4) + '%';
+            const move = ([x,y]) => `translate(${16*x}px,${16*y}px)`;
+            let css = '.empty{fill:#e2eaf3}@media(prefers-color-scheme:dark){.empty{fill:#233149}}';
+            let tiles='', food='', body='';
+            const colors = ['','#f5a45a','#f17a49','#e85744','#cb394b'];
+            for (let x=0;x<n;x++) for (let y=0;y<7;y++) {
+              const c=grid[x][y], id='eat'+x+'x'+y;
+              const tile=`x="${x*16+2}" y="${y*16+2}" width="12" height="12" rx="2"`;
+              tiles+=`<rect ${tile}/>`;
+              if (c>0) {
+                const t=route.findIndex(([u,v])=>u===x&&v===y);
+                if (t<0) throw Error('Incomplete path');
+                css+=`@keyframes ${id}{0%{opacity:1}${pct(t)}{opacity:0}${pct(steps-2)}{opacity:1}100%{opacity:1}}`;
+                food+=`<rect class="food" ${tile} fill="${colors[Math.min(c,4)]}" style="animation:${id} ${duration}ms steps(1,end) -${offset*tick}ms infinite"/>`;
+              }
+            }
+            css+='@keyframes walk{'+route.map((xy,i)=>pct(i)+'{transform:'+move(xy)+'}').join('')+'100%{transform:'+move(route.at(-1))+'}}';
+            for (let i=7;i>=0;i--) {
+              const color=['#158e89','#1eaca1','#26c3ac','#30d2b6','#4dddbd','#61e0c3','#78e2ca','#96e8d3'][i];
+              const a=i===0?0:i>=6?3:1;
+              body+=`<g class="part" style="transform:${move(route[offset-i])};animation:walk ${duration}ms steps(1,end) -${(offset-i)*tick}ms infinite"><rect x="${a}" y="${a}" width="${16-a*2}" height="${16-a*2}" rx="4" fill="${color}"/>`;
+              if (!i) body+='<path fill="#fff" d="M8 2h5v5H8zm0 7h5v5H8z"/><path fill="#091f3b" d="M10 3h3v3h-3zm0 7h3v3h-3z"/>';
+              body+='</g>';
+            }
+            css+='@media(prefers-reduced-motion:reduce){.food,.part{animation:none!important}}';
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n*16} 112" width="${n*16}" height="112" role="img"><title>${login} · GitHub activity</title><style>${css}</style><g class="empty">${tiles}</g>${food}${body}</svg>\n`;
+          }
+          
+          const query = `query ProfileCalendar($login:String!){
+            user(login:$login) { contributionsCollection {
+              contributionCalendar { weeks { contributionDays { weekday contributionCount } } }
+            } }
+          }`;
+          const result = await api('/graphql','POST',{query,variables:{login}});
+          if (result.errors?.length) throw Error(result.errors[0].message);
+          const weeks = result.data.user.contributionsCollection.contributionCalendar.weeks;
+          const content = Buffer.from(snake(weeks),'utf8').toString('base64');
+          const old = await api(url);
+          if (old?.content?.replace(/\s/g,'') !== content) {
+            await api(url,'PUT',{message:'Refresh contribution snake',content,sha:old?.sha});
+            console.log('Updated snake.svg');
+          } else console.log('Calendar unchanged');
+          NODE
